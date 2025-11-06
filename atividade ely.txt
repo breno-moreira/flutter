@@ -1,0 +1,98 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+// Função para buscar a lista de Pokémons
+Future<List<Pokemon>> fetchPokemons() async {
+  final response = await http.get(
+    Uri.parse('https://pokeapi.co/api/v2/pokemon/?offset=0&limit=100'),
+  );
+
+  if (response.statusCode == 200) {
+    final data = json.decode(response.body);
+    final List results = data['results'];
+    return results.map((item) => Pokemon.fromJson(item)).toList();
+  } else {
+    throw Exception('Falha ao carregar pokémons');
+  }
+}
+
+// Modelo Pokemon
+class Pokemon {
+  final String name;
+  final String url;
+
+  Pokemon({required this.name, required this.url});
+
+  factory Pokemon.fromJson(Map<String, dynamic> json) {
+    return Pokemon(name: json['name'], url: json['url']);
+  }
+}
+
+// App principal
+void main() => runApp(MyApp());
+
+class MyApp extends StatefulWidget {
+  @override
+  _MyAppState createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late Future<List<Pokemon>> futurePokemons;
+
+  @override
+  void initState() {
+    super.initState();
+    futurePokemons = fetchPokemons();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Lista de Pokémons',
+      home: Scaffold(
+        appBar: AppBar(
+          title: const Text('Pokédex'),
+          backgroundColor: Colors.redAccent,
+        ),
+        body: Center(
+          child: FutureBuilder<List<Pokemon>>(
+            future: futurePokemons,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const CircularProgressIndicator();
+              } else if (snapshot.hasError) {
+                return Text('Erro: ${snapshot.error}');
+              } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                return const Text('Nenhum Pokémon encontrado.');
+              } else {
+                final pokemons = snapshot.data!;
+                return ListView.builder(
+                  itemCount: pokemons.length,
+                  itemBuilder: (context, index) {
+                    final p = pokemons[index];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: Colors.redAccent.shade100,
+                        child: Text(
+                          '${index + 1}',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                      title: Text(
+                        p.name.toUpperCase(),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(p.url),
+                    );
+                  },
+                );
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
